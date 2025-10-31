@@ -1,6 +1,25 @@
 -- Create database (run manually first)
 -- CREATE DATABASE aas_database;
 
+
+-- Connect as postgres user
+sudo -u postgres psql
+
+-- Create database
+CREATE DATABASE aas_database;
+
+-- Create user (optional)
+CREATE USER aas_user WITH PASSWORD 'securepassword';
+
+-- Grant privileges
+GRANT ALL PRIVILEGES ON DATABASE aas_database TO aas_user;
+
+-- Connect to the database
+\c aas_database
+
+-- Run the initialization script
+\i backend/config/database.js
+
 -- Basic tables structure
 CREATE TABLE IF NOT EXISTS Users (
     id SERIAL PRIMARY KEY,
@@ -19,3 +38,5 @@ CREATE TABLE IF NOT EXISTS Employees (
     status VARCHAR(20) DEFAULT 'Active',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+
