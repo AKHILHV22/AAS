@@ -4,6 +4,9 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 require('dotenv').config();
 
+const { initializeDatabase } = require('./config/database');
+const { databaseHealthCheck } = require('./middleware/database');
+
 const app = express();
 
 // Security middleware
@@ -13,30 +16,29 @@ app.use(express.json({ limit: '10mb' }));
 
 // Rate limiting
 const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 100
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 100 // limit each IP to 100 requests per windowMs
 });
 app.use(limiter);
 
-// Health check endpoint
-app.get('/api/health', (req, res) => {
+// Database health check middleware for all routes
+app.use(databaseHealthCheck);
+
+// Routes
+app.use('/api/health', require('./routes/health'));
+app.use('/api/database', require('./routes/database'));
+
+// Basic route
+app.get('/', (req, res) => {
   res.json({ 
-    status: 'OK', 
-    message: 'AAS Backend is running',
+    message: '🏢 AAS - Attrition Analysis System API',
+    version: '1.0.0',
+    status: 'Running',
     timestamp: new Date().toISOString()
   });
 });
 
-// Root endpoint
-app.get('/', (req, res) => {
-  res.json({ 
-    message: '🏢 AAS - Attrition Analysis System',
-    version: '1.0.0',
-    status: 'Running'
-  });
-});
-
-// Error handling
+// Error handling middleware
 app.use((err, req, res, next) => {
   console.error(err.stack);
   res.status(500).json({ 
@@ -51,6 +53,20 @@ app.use('*', (req, res) => {
 });
 
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-  console.log(`🚀 AAS Backend running on port ${PORT}`);
-});
+
+// Initialize database and start server
+initializeDatabase()
+  .then(() => {
+    app.listen(PORT, () => {
+      console.log(`🚀 AAS Backend running on port ${PORT}`);
+      console.log(`📊 Database initialized and ready`);
+      console.log(`🔗 Health check: http://localhost:${PORT}/api/health`);
+      console.log(`🗄️  Database info: http://localhost:${PORT}/api/database/health`);
+    });
+  })
+  .catch(error => {
+    console.error('❌ Failed to start server:', error);
+    process.exit(1);
+  });
+
+module.exports = app;
