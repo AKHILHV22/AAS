@@ -5,7 +5,6 @@ const rateLimit = require('express-rate-limit');
 require('dotenv').config();
 
 const { initializeDatabase } = require('./config/database');
-const { databaseHealthCheck } = require('./middleware/database');
 
 const app = express();
 
@@ -14,19 +13,28 @@ app.use(helmet());
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 
-// Rate limiting
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100 // limit each IP to 100 requests per windowMs
+// Rate limiting - stricter for auth endpoints
+const generalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100
 });
-app.use(limiter);
 
-// Database health check middleware for all routes
-app.use(databaseHealthCheck);
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5, // Lower limit for auth endpoints
+  message: {
+    error: 'Too many login attempts',
+    message: 'Please try again after 15 minutes'
+  }
+});
+
+app.use(generalLimiter);
+app.use('/api/auth/login', authLimiter);
 
 // Routes
 app.use('/api/health', require('./routes/health'));
 app.use('/api/database', require('./routes/database'));
+app.use('/api/auth', require('./routes/auth')); // Add auth routes
 
 // Basic route
 app.get('/', (req, res) => {
@@ -60,8 +68,9 @@ initializeDatabase()
     app.listen(PORT, () => {
       console.log(`🚀 AAS Backend running on port ${PORT}`);
       console.log(`📊 Database initialized and ready`);
+      console.log(`🔐 Authentication system active`);
       console.log(`🔗 Health check: http://localhost:${PORT}/api/health`);
-      console.log(`🗄️  Database info: http://localhost:${PORT}/api/database/health`);
+      console.log(`🔑 Auth endpoints: http://localhost:${PORT}/api/auth`);
     });
   })
   .catch(error => {

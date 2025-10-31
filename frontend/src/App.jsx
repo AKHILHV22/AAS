@@ -1,57 +1,104 @@
-import { useState, useEffect } from 'react'
-import './App.css'
+import React from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import Login from './components/Login';
+import AuthService from './services/auth';
+import './App.css';
+
+// Protected Route component
+const ProtectedRoute = ({ children }) => {
+  return AuthService.isAuthenticated() ? children : <Navigate to="/login" />;
+};
+
+// Public Route component (redirect to dashboard if already authenticated)
+const PublicRoute = ({ children }) => {
+  return !AuthService.isAuthenticated() ? children : <Navigate to="/dashboard" />;
+};
 
 function App() {
-  const [health, setHealth] = useState(null)
+  return (
+    <Router>
+      <div className="App">
+        <Routes>
+          {/* Public routes */}
+          <Route 
+            path="/login" 
+            element={
+              <PublicRoute>
+                <Login />
+              </PublicRoute>
+            } 
+          />
+          
+          {/* Protected routes */}
+          <Route 
+            path="/dashboard" 
+            element={
+              <ProtectedRoute>
+                <Dashboard />
+              </ProtectedRoute>
+            } 
+          />
+          
+          {/* Default route */}
+          <Route path="/" element={<Navigate to="/dashboard" />} />
+          
+          {/* 404 route */}
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </div>
+    </Router>
+  );
+}
 
-  useEffect(() => {
-    checkBackendHealth()
-  }, [])
-
-  const checkBackendHealth = async () => {
-    try {
-      const response = await fetch('/api/health')
-      const data = await response.json()
-      setHealth(data)
-    } catch (error) {
-      setHealth({ status: 'ERROR', message: 'Backend not reachable' })
-    }
-  }
+// Temporary components (will be implemented in later stories)
+function Dashboard() {
+  const user = AuthService.getCurrentUser();
+  
+  const handleLogout = async () => {
+    await AuthService.logout();
+    window.location.reload();
+  };
 
   return (
-    <div className="App">
-      <header className="app-header">
-        <h1>🏢 AAS - Attrition Analysis System</h1>
-        <p>Track and analyze employee attrition</p>
-      </header>
-      
-      <main className="app-main">
-        <div className="health-status">
-          <h2>System Status</h2>
-          {health ? (
-            <div className={`status ${health.status === 'OK' ? 'ok' : 'error'}`}>
-              <strong>Backend:</strong> {health.message}
-              <br />
-              <small>Timestamp: {health.timestamp}</small>
-            </div>
-          ) : (
-            <div>Checking system status...</div>
-          )}
+    <div className="dashboard">
+      <header className="dashboard-header">
+        <h1>🏢 AAS Dashboard</h1>
+        <div className="user-info">
+          <span>Welcome, {user?.username} ({user?.role})</span>
+          <button onClick={handleLogout} className="logout-btn">
+            Logout
+          </button>
         </div>
-        
-        <div className="next-steps">
-          <h3>Project Setup Complete ✅</h3>
-          <ul>
-            <li>✅ Backend Node.js/Express server</li>
-            <li>✅ Frontend React application</li>
-            <li>✅ Development environment</li>
-            <li>🔜 Database setup (AAS-2)</li>
-            <li>🔜 User authentication (AAS-3)</li>
-          </ul>
+      </header>
+      <main>
+        <div className="welcome-message">
+          <h2>Authentication Successful! ✅</h2>
+          <p>User: {user?.username}</p>
+          <p>Role: {user?.role}</p>
+          <p>JWT token is working correctly.</p>
+          <div className="next-features">
+            <h3>Next Features to Implement:</h3>
+            <ul>
+              <li>🔜 Password hashing & security (AAS-4)</li>
+              <li>🔜 RBAC enforcement (AAS-5)</li>
+              <li>🔜 Data management module</li>
+              <li>🔜 Analytics dashboard</li>
+            </ul>
+          </div>
         </div>
       </main>
     </div>
-  )
+  );
 }
 
-export default App
+function NotFound() {
+  return (
+    <div className="not-found">
+      <h1>404 - Page Not Found</h1>
+      <p>The page you're looking for doesn't exist.</p>
+      <a href="/">Go to Dashboard</a>
+    </div>
+  );
+}
+
+export default App;

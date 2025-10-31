@@ -1,9 +1,10 @@
 const { pool } = require('../config/database');
+const bcrypt = require('bcryptjs');
 
 class User {
   static async findByUsername(username) {
     const query = `
-      SELECT id, username, password_hash, role, is_active, failed_login_attempts, account_locked_until
+      SELECT id, username, password_hash, role, is_active, failed_login_attempts, account_locked_until, created_at
       FROM Users 
       WHERE username = $1
     `;
@@ -30,7 +31,12 @@ class User {
   }
 
   static async create(userData) {
-    const { username, password_hash, role } = userData;
+    const { username, password, role } = userData;
+    
+    // Hash password before storing
+    const saltRounds = 10;
+    const password_hash = await bcrypt.hash(password, saltRounds);
+    
     const query = `
       INSERT INTO Users (username, password_hash, role) 
       VALUES ($1, $2, $3) 
@@ -48,6 +54,20 @@ class User {
     `;
     const result = await pool.query(query);
     return result.rows;
+  }
+
+  static async updatePassword(userId, newPassword) {
+    const saltRounds = 10;
+    const password_hash = await bcrypt.hash(newPassword, saltRounds);
+    
+    const query = `
+      UPDATE Users 
+      SET password_hash = $1, updated_at = CURRENT_TIMESTAMP
+      WHERE id = $2
+      RETURNING id, username
+    `;
+    const result = await pool.query(query, [password_hash, userId]);
+    return result.rows[0];
   }
 }
 
